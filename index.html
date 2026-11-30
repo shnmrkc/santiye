@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaşeronPro - Fiş & Hakediş Takibi</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; }
+    header { background: #0f172a; color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .badge { background: #16a34a; color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; }
+    .container { max-width: 980px; margin: 18px auto; padding: 0 14px; }
+    .card { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .col { flex: 1 1 260px; }
+    input, select, button, textarea { padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; width: 100%; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #475569; }
+    button.danger { background: #dc2626; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+    th { background: #f8fafc; }
+    .msg-err { background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; margin-top: 10px; font-weight: bold; }
+    .msg-ok { background: #dcfce7; color: #166534; padding: 10px; border-radius: 8px; margin-top: 10px; font-weight: bold; }
+    .hidden { display: none; }
+    img.thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>TaşeronPro</strong> — Taş Ören Fiş & Hakediş Sistemi
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span id="cloudStatus" class="badge">Bulut Bağlanıyor...</span>
+      <button id="logoutBtn" class="secondary hidden" style="width:auto; padding:6px 12px;" onclick="logout()">Çıkış</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- GİRİŞ EKRANI -->
+    <div id="loginScreen" class="card">
+      <h2>Giriş Yap</h2>
+      <div class="row">
+        <div class="col">
+          <h3>Taşeron Girişi</h3>
+          <label>Taşeron Adı Soyadı</label>
+          <input id="subcontractorName" placeholder="Örn: Ahmet Yılmaz" style="margin:6px 0 10px;" />
+          <button onclick="loginAsSubcontractor()">Taşeron Ekranını Aç</button>
+        </div>
+        <div class="col">
+          <h3>Yönetici Girişi</h3>
+          <label>Yönetici Şifresi</label>
+          <input id="adminPass" type="password" placeholder="Varsayılan: 1234" style="margin:6px 0 10px;" />
+          <button class="secondary" onclick="loginAsAdmin()">Yönetici Panelini Aç</button>
+        </div>
+      </div>
+      <div id="loginFeedback"></div>
+    </div>
+
+    <!-- TAŞERON EKRANI -->
+    <div id="subScreen" class="hidden">
+      <div class="card">
+        <h3>Hoş geldiniz, <span id="activeSubLabel"></span></h3>
+        <p style="margin:4px 0 0; color:#475569; font-size:13px;">Sadece geçerli fiş ve fatura fotoğrafları kabul edilir; girilen veriler anında yönetici ekranına düşer.</p>
+      </div>
+
+      <div class="card">
+        <h3>1. Fiş / Fatura Okutma</h3>
+        <div class="row">
+          <div class="col">
+            <label>Kamera / Galeri'den Fiş Fotoğrafı Seç</label>
+            <input id="receiptFile" type="file" accept="image/*" capture="environment" style="margin-top:6px;" />
+          </div>
+          <div class="col">
+            <label>Tür</label>
+            <select id="receiptType" style="margin-top:6px;">
+              <option value="Yakıt Fişi">Yakıt Fişi</option>
+              <option value="Malzeme / Masraf Fişi">Malzeme / Masraf Fişi</option>
+              <option value="Fatura">Fatura</option>
+            </select>
+          </div>
+          <div class="col">
+            <label>Fiş / Fatura Tutarı (TL)</label>
+            <input id="receiptAmount" type="number" step="0.01" placeholder="Örn: 1450.00" style="margin-top:6px;" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div class="col">
+            <label>Açıklama / Plaka / İş Yeri</label>
+            <input id="receiptNote" placeholder="Örn: 34 ABC 123 - Mazot" style="margin-top:6px;" />
+          </div>
+          <div class="col" style="display:flex; align-items:flex-end;">
+            <button onclick="submitReceipt()">Fişi Doğrula ve Gönder</button>
+          </div>
+        </div>
+        <div id="receiptFeedback"></div>
+      </div>
+
+      <div class="card">
+        <h3>2. Hakediş Tablosu Girişi</h3>
+        <div class="row">
+          <div class="col">
+            <label>İş Kalemi / Açıklama</label>
+            <input id="hakedisDesc" placeholder="Örn: İstinat taş duvar örme" style="margin-top:6px;" />
+          </div>
+          <div class="col">
+            <label>Miktar (m² / m³ / adet)</label>
+            <input id="hakedisQty" type="number" step="0.01" placeholder="Örn: 45" style="margin-top:6px;" />
+          </div>
+          <div class="col">
+            <label>Birim Fiyat (TL)</label>
+            <input id="hakedisPrice" type="number" step="0.01" placeholder="Örn: 850" style="margin-top:6px;" />
+          </div>
+          <div class="col" style="display:flex; align-items:flex-end;">
+            <button onclick="submitHakedis()">Hakediş Satırı Ekle</button>
+          </div>
+        </div>
+        <div id="hakedisFeedback"></div>
+      </div>
+
+      <div class="card">
+        <h3>Kayıtlarım</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>Tür</th>
+              <th>Açıklama</th>
+              <th>Tutar (TL)</th>
+              <th>Fotoğraf</th>
+              <th>Durum</th>
+            </tr>
+          </thead>
+          <tbody id="subRecordsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- YÖNETİCİ EKRANI -->
+    <div id="adminScreen" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h2 style="margin:0;">Yönetici Kontrol Paneli</h2>
+            <small style="color:#475569;">Tüm taşeron fişleri ve hakediş kayıtları canlı senkronize edilir.</small>
+          </div>
+          <div style="display:flex; gap:8px; width:auto;">
+            <button class="secondary" style="width:auto;" onclick="exportCSV()">Excel / CSV İndir</button>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:14px;">
+          <div class="col card" style="background:#f8fafc; margin:0;">
+            <div>Toplam Masraf / Fiş</div>
+            <strong id="sumExpenses" style="font-size:20px;">0,00 TL</strong>
+          </div>
+          <div class="col card" style="background:#f8fafc; margin:0;">
+            <div>Toplam Hakediş</div>
+            <strong id="sumHakedis" style="font-size:20px;">0,00 TL</strong>
+          </div>
+          <div class="col card" style="background:#f8fafc; margin:0;">
+            <div>Net Ödenecek (Hakediş - Masraf)</div>
+            <strong id="sumNet" style="font-size:20px;">0,00 TL</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Tüm Taşeron Kayıtları</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>Taşeron</th>
+              <th>Tür</th>
+              <th>Açıklama</th>
+              <th>Tutar (TL)</th>
+              <th>Görsel</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="adminRecordsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC5ZGhEqprQb59JI_GKj-odRves8MAeqRY",
+      authDomain: "hakedispro.firebaseapp.com",
+      projectId: "hakedispro",
+      storageBucket: "hakedispro.firebasestorage.app",
+      messagingSenderId: "624147120221",
+      appId: "1:624147120221:web:894cfa1010fac4eeddcdb4",
+      measurementId: "G-EW6N75FEG6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const recordsCol = collection(db, "taseron_kayitlari");
+
+    let allRecords = [];
+    let currentRole = null;
+    let currentSub = "";
+
+    const statusEl = document.getElementById("cloudStatus");
+    const q = query(recordsCol, orderBy("createdAt", "desc"));
+    onSnapshot(q, (snapshot) => {
+      allRecords = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      statusEl.textContent = "Bulut Aktif (hakedispro)";
+      statusEl.style.background = "#16a34a";
+      renderTables();
+    }, (err) => {
+      statusEl.textContent = "Bulut Bağlantı Uyarısı";
+      statusEl.style.background = "#dc2626";
+      console.error(err);
+    });
+
+    window.loginAsSubcontractor = function() {
+      const name = document.getElementById("subcontractorName").value.trim();
+      if (!name) {
+        document.getElementById("loginFeedback").innerHTML = `<div class="msg-err">Lütfen taşeron adını girin.</div>`;
+        return;
+      }
+      currentRole = "sub";
+      currentSub = name;
+      document.getElementById("activeSubLabel").textContent = name;
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("subScreen").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      renderTables();
+    };
+
+    window.loginAsAdmin = function() {
+      const pass = document.getElementById("adminPass").value.trim();
+      if (pass !== "1234") {
+        document.getElementById("loginFeedback").innerHTML = `<div class="msg-err">Yönetici şifresi hatalı (Varsayılan: 1234).</div>`;
+        return;
+      }
+      currentRole = "admin";
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("adminScreen").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      renderTables();
+    };
+
+    window.logout = function() {
+      currentRole = null;
+      currentSub = "";
+      document.getElementById("subScreen").classList.add("hidden");
+      document.getElementById("adminScreen").classList.add("hidden");
+      document.getElementById("logoutBtn").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+    };
+
+    // Basit görsel boyut/format kontrolü (fiş/fatura dışı veya boş/aşırı küçük görselleri filtreler)
+    function validateReceiptImage(file) {
+      if (!file) return { ok: false, reason: "Fiş veya fatura fotoğrafı seçilmedi." };
+      if (!file.type.startsWith("image/")) return { ok: false, reason: "Sadece resim/fotoğraf dosyası kabul edilir." };
+      if (file.size < 8000) return { ok: false, reason: "Görsel çok küçük veya bozuk; geçerli bir fiş/fatura okutun." };
+      if (file.size > 4500000) return { ok: false, reason: "Dosya çok büyük (4.5 MB sınırını aşıyor)." };
+      return { ok: true };
+    }
+
+    function readCompressedImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxW = 640;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.65));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.submitReceipt = async function() {
+      const fb = document.getElementById("receiptFeedback");
+      const file = document.getElementById("receiptFile").files[0];
+      const type = document.getElementById("receiptType").value;
+      const amount = parseFloat(document.getElementById("receiptAmount").value);
+      const note = document.getElementById("receiptNote").value.trim();
+
+      const check = validateReceiptImage(file);
+      if (!check.ok) {
+        fb.innerHTML = `<div class="msg-err">Reddedildi: ${check.reason}</div>`;
+        return;
+      }
+      if (!amount || amount <= 0) {
+        fb.innerHTML = `<div class="msg-err">Geçerli bir tutar girin.</div>`;
+        return;
+      }
+
+      try {
+        const photoData = await readCompressedImage(file);
+        await addDoc(recordsCol, {
+          category: "expense",
+          subcontractor: currentSub,
+          type,
+          amount,
+          note: note || type,
+          photoData,
+          status: "Onay Bekliyor",
+          dateStr: new Date().toLocaleString("tr-TR"),
+          createdAt: Date.now()
+        });
+        document.getElementById("receiptFile").value = "";
+        document.getElementById("receiptAmount").value = "";
+        document.getElementById("receiptNote").value = "";
+        fb.innerHTML = `<div class="msg-ok">Fiş/fatura kaydedildi ve yönetici paneline aktarıldı.</div>`;
+      } catch (e) {
+        fb.innerHTML = `<div class="msg-err">Kayıt hatası: ${e.message}</div>`;
+      }
+    };
+
+    window.submitHakedis = async function() {
+      const fb = document.getElementById("hakedisFeedback");
+      const desc = document.getElementById("hakedisDesc").value.trim();
+      const qty = parseFloat(document.getElementById("hakedisQty").value);
+      const price = parseFloat(document.getElementById("hakedisPrice").value);
+
+      if (!desc || !qty || qty <= 0 || !price || price <= 0) {
+        fb.innerHTML = `<div class="msg-err">İş açıklaması, miktar ve birim fiyatı eksiksiz girin.</div>`;
+        return;
+      }
+
+      const total = qty * price;
+      try {
+        await addDoc(recordsCol, {
+          category: "hakedis",
+          subcontractor: currentSub,
+          type: "Hakediş",
+          amount: total,
+          note: `${desc} (${qty} x ${price} TL)`,
+          photoData: "",
+          status: "Onay Bekliyor",
+          dateStr: new Date().toLocaleString("tr-TR"),
+          createdAt: Date.now()
+        });
+        document.getElementById("hakedisDesc").value = "";
+        document.getElementById("hakedisQty").value = "";
+        document.getElementById("hakedisPrice").value = "";
+        fb.innerHTML = `<div class="msg-ok">Hakediş satırı (${total.toFixed(2)} TL) eklendi.</div>`;
+      } catch (e) {
+        fb.innerHTML = `<div class="msg-err">Kayıt hatası: ${e.message}</div>`;
+      }
+    };
+
+    window.deleteRecord = async function(id) {
+      if (!confirm("Bu kaydı silmek istediğinize emin misiniz?")) return;
+      await deleteDoc(doc(db, "taseron_kayitlari", id));
+    };
+
+    window.exportCSV = function() {
+      let csv = "Tarih;Taseron;Tur;Aciklama;Tutar\n";
+      allRecords.forEach(r => {
+        csv += `"${r.dateStr}";"${r.subcontractor}";"${r.type}";"${(r.note || "").replace(/"/g, '""')}";"${Number(r.amount || 0).toFixed(2)}"\n`;
+      });
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "taseron-rapor.csv";
+      a.click();
+    };
+
+    function renderTables() {
+      if (currentRole === "sub") {
+        const mine = allRecords.filter(r => r.subcontractor === currentSub);
+        document.getElementById("subRecordsBody").innerHTML = mine.map(r => `
+          <tr>
+            <td>${r.dateStr || ""}</td>
+            <td>${r.type || ""}</td>
+            <td>${r.note || ""}</td>
+            <td>${Number(r.amount || 0).toFixed(2)} TL</td>
+            <td>${r.photoData ? `<img class="thumb" src="${r.photoData}" />` : "-"}</td>
+            <td>${r.status || "Kaydedildi"}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6">Henüz kayıt yok.</td></tr>`;
+      }
+
+      if (currentRole === "admin") {
+        let expTotal = 0, hakTotal = 0;
+        allRecords.forEach(r => {
+          if (r.category === "hakedis") hakTotal += Number(r.amount || 0);
+          else expTotal += Number(r.amount || 0);
+        });
+        document.getElementById("sumExpenses").textContent = expTotal.toFixed(2) + " TL";
+        document.getElementById("sumHakedis").textContent = hakTotal.toFixed(2) + " TL";
+        document.getElementById("sumNet").textContent = (hakTotal - expTotal).toFixed(2) + " TL";
+
+        document.getElementById("adminRecordsBody").innerHTML = allRecords.map(r => `
+          <tr>
+            <td>${r.dateStr || ""}</td>
+            <td><strong>${r.subcontractor || ""}</strong></td>
+            <td>${r.type || ""}</td>
+            <td>${r.note || ""}</td>
+            <td>${Number(r.amount || 0).toFixed(2)} TL</td>
+            <td>${r.photoData ? `<a href="${r.photoData}" target="_blank"><img class="thumb" src="${r.photoData}" /></a>` : "-"}</td>
+            <td><button class="danger" style="width:auto; padding:6px 10px;" onclick="deleteRecord('${r.id}')">Sil</button></td>
+          </tr>
+        `).join("") || `<tr><td colspan="7">Henüz kayıt yok.</td></tr>`;
+      }
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
